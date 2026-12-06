@@ -462,22 +462,30 @@ def loadout():
 
 
 def footer():
+    # The ring-world landscape from the first (mixed) design, seen through the visor HUD
     W, H = 1280, 240
-    b = [f'<rect width="{W}" height="{H}" fill="url(#space)"/>',
-         f'<g filter="url(#glow40)"><ellipse cx="300" cy="80" rx="240" ry="70" fill="#2C2470" opacity=".4"/></g>',
-         f'<g fill="#fff">{stars(rng(13), 170, 0, 0, W, H)}</g>',
-         f'<circle cx="640" cy="1180" r="1000" fill="#5FB7FF" opacity=".2" filter="url(#glow40)"/>',
-         f'<clipPath id="hz"><circle cx="640" cy="1180" r="1000"/></clipPath>'
-         f'<g clip-path="url(#hz)"><rect x="-400" y="170" width="2100" height="1100" fill="url(#planet)"/>'
-         f'<rect x="-400" y="170" width="2100" height="100" fill="#01030A" opacity=".35"/></g>'
-         f'<circle cx="640" cy="1180" r="1000" fill="none" stroke="#BDE6FF" stroke-opacity=".6" stroke-width="2"/>',
-         halo_ring(1010, 112, 170, 30, -12, .55),
-         text(HEROS_B, "SPARTAN V-01  ·  SIGNING OFF", 640, 116, 10, fill="#9FD8F2", track=4, anchor="middle"),
-         f'<g class="flick">{hud_text("END OF TRANSMISSION", 640, 88, 18, color=CYAN, track=4, anchor="middle")}</g>',
+    css = SCENE_CSS + fall_css(H) + HALO_CSS
+    defs = scene_defs() + SPACE_DEFS + """<radialGradient id="fs" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#01040A" stop-opacity=".75"/><stop offset="1" stop-color="#01040A" stop-opacity="0"/></radialGradient>"""
+    b = [f'<rect width="{W}" height="{H}" fill="url(#sky)"/>', f'<g fill="#fff">{stars(rng(8), 140, 0, 0, W, 170)}</g>',
+         ring(640, 520, 900, 420, 6, W, H, .8),
+         aurora(rng(9), "aurG", 120, [(20, .006, .4), (9, .02, 1.3)], 90, "aurA", opacity=.55),
+         mountains(rng(41), W, H,
+                   far_ctrl=[(-20, 170), (180, 140), (400, 168), (640, 150), (880, 172), (1100, 138), (1300, 160)],
+                   mid_ctrl=[(-20, 190), (160, 160), (360, 196), (560, 178), (760, 200), (980, 168), (1300, 190)],
+                   near_ctrl=[(-20, 222), (300, 212), (640, 226), (980, 210), (1300, 222)],
+                   snow_far=158, snow_mid=180),
+         snowfall(51, W, H, 50, .6, 1.8, 14, .8),
+         f'<ellipse cx="640" cy="92" rx="400" ry="66" fill="url(#fs)"/>',
+         f'<g class="flick">{hud_text("END OF TRANSMISSION", 640, 80, 18, color=CYAN, track=4, anchor="middle")}</g>',
+         f'<path d="M470,96 H590 M690,96 H810" stroke="{CYAN}" stroke-opacity=".45"/>{diamond(640, 96, 3, CYAN)}',
+         text(HEROS_B, "SPARTAN V-01  ·  SIGNING OFF", 640, 118, 10, fill="#9FD8F2", track=4, anchor="middle"),
+         text(HEROS_B, "INSTALLATION  ·  SURFACE", 48, H - 40, 8, fill=CYAN, track=2.6, extra='opacity=".85"'),
+         f'<circle cx="{W - 52}" cy="{H - 44}" r="3.5" fill="#3DDC97" class="pulse"/>',
+         text(HEROS_B, "CHANNEL CLOSED", W - 62, H - 40, 8, fill=CYAN, track=2.6, anchor="end", extra='opacity=".85"'),
          f'<rect width="{W}" height="{H}" fill="url(#scan)"/>',
          bracket(22, 22, 1, 1) + bracket(W - 22, 22, -1, 1) + bracket(22, H - 22, 1, -1) + bracket(W - 22, H - 22, -1, -1)]
-    write("halo", "footer.svg", document(W, H, "".join(b), title="End of transmission. Spartan V-01 signing off.",
-                                         defs=SPACE_DEFS + scene_defs(), css=HALO_CSS, radius=18))
+    write("halo", "footer.svg", document(W, H, "".join(b), title="End of transmission. Spartan V-01 signing off, over a ring-world landscape.",
+                                         defs=defs, css=css, radius=18))
 
 
 def build():
