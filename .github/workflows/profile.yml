@@ -1,0 +1,72 @@
+name: Profile telemetry
+
+# Refreshes the live parts of the profile README once a day:
+#   - assets/service-record.svg  (GitHub stats in the Halo HUD style)
+#   - the contribution "dragon", published to the `output` branch
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "assets/service-record.svg"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-telemetry
+  cancel-in-progress: true
+
+jobs:
+  service-record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install font tooling
+        run: pip install fonttools
+
+      - name: Render service record
+        run: python tools/service_record.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROFILE_USER: ${{ github.repository_owner }}
+
+      - name: Commit if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/service-record.svg
+          if git diff --cached --quiet; then
+            echo "No change."
+          else
+            git commit -m "Update service record"
+            git pull --rebase
+            git push
+          fi
+
+  dragon:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate the dragon
+        uses: Platane/snk@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/dragon-dark.svg?palette=github-dark&color_snake=#E2C47A&color_dots=#0E1B2B,#12462F,#1B7046,#2BAE6C,#7DFFBF
+            dist/dragon-light.svg?color_snake=#A8701E&color_dots=#EBEDF0,#9BE9A8,#40C463,#30A14E,#216E39
+
+      - name: Publish to the output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

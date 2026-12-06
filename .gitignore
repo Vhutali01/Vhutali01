@@ -2,3 +2,6 @@ ascii_avatar.txt
 *.jpg
 *.jpeg
 *.png
+__pycache__/
+tools/preview.html
+tools/gallery.html
