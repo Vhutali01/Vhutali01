@@ -1,8 +1,9 @@
 name: Profile telemetry
 
 # Refreshes the live parts of the profile README once a day:
-#   - assets/service-record.svg  (GitHub stats in the Halo HUD style)
+#   - assets/halo/stats.svg and assets/skyrim/stats.svg  (GitHub stats, one per edition)
 #   - the contribution "dragon", published to the `output` branch
+#     (dragon-dark.svg for the Halo edition, dragon-light.svg for Skyrim)
 
 on:
   schedule:
@@ -11,7 +12,8 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - "assets/service-record.svg"
+      - "assets/halo/stats.svg"
+      - "assets/skyrim/stats.svg"
 
 permissions:
   contents: write
@@ -43,7 +45,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/service-record.svg
+          git add assets/halo/stats.svg assets/skyrim/stats.svg
           if git diff --cached --quiet; then
             echo "No change."
           else
@@ -60,8 +62,8 @@ jobs:
         with:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
-            dist/dragon-dark.svg?palette=github-dark&color_snake=#E2C47A&color_dots=#0E1B2B,#12462F,#1B7046,#2BAE6C,#7DFFBF
-            dist/dragon-light.svg?color_snake=#A8701E&color_dots=#EBEDF0,#9BE9A8,#40C463,#30A14E,#216E39
+            dist/dragon-dark.svg?palette=github-dark&color_snake=#59D6FF&color_dots=#0E1B2B,#0F3550,#16608A,#2A9CD0,#9BE7FF
+            dist/dragon-light.svg?color_snake=#8E2F1A&color_dots=#EFE6D2,#E3CF9E,#D2AF63,#B8862F,#7A5418
 
       - name: Publish to the output branch
         uses: crazy-max/ghaction-github-pages@v4

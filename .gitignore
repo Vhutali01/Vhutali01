@@ -3,5 +3,6 @@ ascii_avatar.txt
 *.jpeg
 *.png
 __pycache__/
-tools/preview.html
-tools/gallery.html
+tools/preview-*.html
+tools/gallery*.html
+tools/stats-preview.html
