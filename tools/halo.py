@@ -298,59 +298,130 @@ def chip(x, y, label, color=CYAN, cap=7.5):
 # --------------------------------------------------------------------------
 # Banner
 # --------------------------------------------------------------------------
+def ring_closeup(rx=860, ry=170, w_far=40, w_near=74):
+    """A Halo ring seen from space, close enough that its sides run out of frame.
+
+    Drawn flat, as two ellipses: the top edge of the band and its bottom edge.
+    The band is 318 km wide on a 10,000 km ring, so at rx = 860 px it is about
+    55 px across; the far side is drawn a little thinner and the near side a
+    little thicker for depth. Seen from above the ring's plane, the far half shows
+    the land on its inner surface and the near half shows the silver outer hull.
+    Coordinates are local: (0, 0) is the centre of the top-edge ellipse.
+    """
+    oy = (w_far + w_near) / 2           # offset of the bottom-edge ellipse
+    ry2 = ry + (w_near - w_far) / 2
+
+    def upper(t):                       # far-side arc at depth t across the band (0 top .. 1 bottom)
+        y, r2 = oy * t, ry + (ry2 - ry) * t
+        return f"M{-rx},{n(y)} A{rx},{n(r2)} 0 0,1 {rx},{n(y)}"
+
+    def lower(t):                       # near-side arc, right to left
+        y, r2 = oy * t, ry + (ry2 - ry) * t
+        return f"M{rx},{n(y)} A{rx},{n(r2)} 0 0,1 {-rx},{n(y)}"
+
+    far = f"M{-rx},0 A{rx},{ry} 0 0,1 {rx},0 L{rx},{n(oy)} A{rx},{n(ry2)} 0 0,0 {-rx},{n(oy)}Z"
+    near = f"M{-rx},0 A{rx},{ry} 0 0,0 {rx},0 L{rx},{n(oy)} A{rx},{n(ry2)} 0 0,1 {-rx},{n(oy)}Z"
+
+    def drift(period, dur, rev=False):
+        return (f'<animate attributeName="stroke-dashoffset" from="0" to="{"" if rev else "-"}{period}" '
+                f'dur="{dur}s" repeatCount="indefinite"/>')
+
+    r = rng(31)
+
+    def dashes(lo, hi, gaps, count):
+        vals = [f"{r.randint(lo, hi)} {r.randint(*gaps)}" for _ in range(count)]
+        return " ".join(vals), sum(int(x) for v in vals for x in v.split())
+
+    land = []
+    # seas first, then continents, highlands, ice, and cloud on top (round caps keep the shapes organic)
+    for t, width, col, op, (lo, hi), gaps, k in ((.5, w_far * .62, "#2D6F9E", .9, (50, 150), (10, 50), 16),
+                                                 (.3, w_far * .26, "#5A8E5C", .85, (30, 120), (20, 90), 18),
+                                                 (.48, w_far * .3, "#4D8457", .85, (20, 100), (30, 110), 18),
+                                                 (.68, w_far * .24, "#5F9160", .8, (25, 110), (25, 100), 18),
+                                                 (.42, w_far * .12, "#93A16E", .7, (8, 40), (50, 140), 20),
+                                                 (.58, w_far * .1, "#879863", .65, (8, 36), (60, 150), 20),
+                                                 (.36, w_far * .06, "#E8F0F3", .8, (3, 10), (70, 180), 24)):
+        da, period = dashes(lo, hi, gaps, k)
+        land.append(f'<path d="{upper(t)}" fill="none" stroke="{col}" stroke-width="{n(width)}" opacity="{op}" '
+                    f'stroke-linecap="round" stroke-dasharray="{da}">{drift(period, 240)}</path>')
+    cloud = []
+    for t, width, (lo, hi), gaps, k, dur in ((.22, 5, (14, 60), (30, 90), 20, 150), (.45, 6, (20, 80), (20, 80), 20, 170),
+                                              (.64, 5, (10, 50), (30, 90), 20, 190), (.8, 3.5, (8, 40), (40, 110), 22, 130)):
+        da, period = dashes(lo, hi, gaps, k)
+        cloud.append(f'<path d="{upper(t)}" fill="none" stroke="#F7FBFD" stroke-width="{width}" opacity=".7" '
+                     f'stroke-linecap="round" stroke-dasharray="{da}">{drift(period, dur)}</path>')
+    seams = "1.6 44"
+    return f"""
+<path d="{far}" fill="url(#landG)"/>
+<g clip-path="url(#farClip)"><g filter="url(#blur1)">{"".join(land)}</g><g filter="url(#blur2)">{"".join(cloud)}</g>
+  <path d="{far}" fill="url(#haze)"/>
+  <path d="{upper(.08)}" fill="none" stroke="#A8E8FF" stroke-width="7" opacity=".35" filter="url(#blur2)"/>
+  <path d="{upper(.92)}" fill="none" stroke="#A8E8FF" stroke-width="6" opacity=".25" filter="url(#blur2)"/></g>
+<path d="{upper(0)}" fill="none" stroke="#E4EEF5" stroke-width="2.2"/>
+<path d="{upper(1)}" fill="none" stroke="#8FA3B3" stroke-width="1.4"/>
+<path d="{near}" fill="url(#hullG)"/>
+<g clip-path="url(#nearClip)">
+  <path d="{near}" fill="url(#hullShade)"/>
+  <path d="{lower(.56)}" fill="none" stroke="#10161D" stroke-width="15" opacity=".75"/>
+  <path d="{lower(.4)}" fill="none" stroke="#C3CFDA" stroke-width="1.3" opacity=".4"/>
+  <path d="{lower(.73)}" fill="none" stroke="#C3CFDA" stroke-width="1.3" opacity=".3"/>
+  <path d="{lower(.5)}" fill="none" stroke="#0A0F15" stroke-width="{w_near + 6}" opacity=".5" stroke-dasharray="{seams}"/>
+  <path d="{lower(.1)}" fill="none" stroke="#5A6875" stroke-width="2" opacity=".8"/>
+</g>
+<path d="{lower(0)}" fill="none" stroke="#F1F6FA" stroke-width="3"/>
+<path d="{lower(0)}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="70 3200" opacity=".9" filter="url(#blur2)">{drift(3270, 9, rev=True)}</path>
+<path d="{lower(1)}" fill="none" stroke="#2A333D" stroke-width="1.5"/>""", far, near, oy
+
+
 def banner():
     W, H = 1280, 420
-    css = HALO_CSS
-    extra = []
+    cx, cy = 640, 200
+    ring_svg, far, near, oy = ring_closeup()
+    extra = [f'<clipPath id="farClip"><path d="{far}"/></clipPath><clipPath id="nearClip"><path d="{near}"/></clipPath>',
+             '<filter id="blur2" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>'
+             '<filter id="blur1" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation=".7"/></filter>',
+             '<linearGradient id="haze" gradientUnits="userSpaceOnUse" x1="0" y1="-170" x2="0" y2="-120">'
+             '<stop offset="0" stop-color="#CFF0FF" stop-opacity=".55"/><stop offset=".3" stop-color="#CFF0FF" stop-opacity=".12"/>'
+             '<stop offset=".8" stop-color="#CFF0FF" stop-opacity=".05"/><stop offset="1" stop-color="#CFF0FF" stop-opacity=".3"/></linearGradient>',
+             f'<linearGradient id="landG" gradientUnits="userSpaceOnUse" x1="0" y1="-170" x2="0" y2="-120">'
+             f'<stop offset="0" stop-color="#BFE6F5"/><stop offset=".35" stop-color="#6FAAC4"/><stop offset="1" stop-color="#3B7590"/></linearGradient>',
+             f'<linearGradient id="hullG" gradientUnits="userSpaceOnUse" x1="-640" y1="0" x2="640" y2="0">'
+             f'<stop offset="0" stop-color="#1A222B"/><stop offset=".45" stop-color="#4A5866"/><stop offset=".8" stop-color="#8E9DAA"/>'
+             f'<stop offset="1" stop-color="#C5D1DB"/></linearGradient>',
+             f'<linearGradient id="hullShade" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="250">'
+             f'<stop offset="0" stop-color="#FFFFFF" stop-opacity=".18"/><stop offset=".5" stop-color="#000" stop-opacity="0"/>'
+             f'<stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>',
+             '<radialGradient id="sunG" cx="1" cy="0" r="1"><stop offset="0" stop-color="#EAF6FF" stop-opacity=".55"/>'
+             '<stop offset=".25" stop-color="#7FC8FF" stop-opacity=".16"/><stop offset="1" stop-color="#7FC8FF" stop-opacity="0"/></radialGradient>']
     b = [f'<rect width="{W}" height="{H}" fill="url(#space)"/>',
-         f'<g filter="url(#glow40)" opacity=".9"><ellipse cx="260" cy="120" rx="260" ry="110" fill="#2C2470" opacity=".45"/>'
-         f'<ellipse cx="560" cy="330" rx="300" ry="90" fill="#0E4C6E" opacity=".35"/></g>',
-         f'<g fill="#fff">{stars(rng(12), 300, 0, 0, W, H)}</g>',
-         moon(742, 112, 13, "moonB", 7),
-         gas_giant(1040, 400, 232, "a"),
-         halo_ring(905, 238, 330, 64, -16)]
-    # waypoint on the near arc of the ring
-    a, rot = math.radians(118), math.radians(-16)
-    lx, ly = 330 * math.cos(a), 64 * math.sin(a)
-    wx, wy = 905 + lx * math.cos(rot) - ly * math.sin(rot), 238 + lx * math.sin(rot) + ly * math.cos(rot)
-    b.append(f'<g class="pulse">{diamond(wx, wy - 26, 7, "none", f'stroke="{CYAN2}" stroke-width="2"')}'
-             f'<path d="M{n(wx)},{n(wy - 18)} V{n(wy - 6)}" stroke="{CYAN2}" stroke-width="1.5"/></g>'
-             + text(HEROS_B, "INSTALLATION  ·  2.4 KM", wx, wy - 42, 8, fill=CYAN2, track=2.4, anchor="middle"))
-    # title block
-    b.append(f'<g class="flick"><circle cx="70" cy="106" r="4" fill="{CYAN}" class="pulse"/>'
-             + text(HEROS_B, "SPARTAN V-01   //   INCOMING TRANSMISSION", 84, 110, 10, fill=CYAN, track=4.5) + "</g>")
-    cap = 62
+         f'<g filter="url(#glow40)" opacity=".8"><ellipse cx="300" cy="190" rx="300" ry="120" fill="#1E2A6E" opacity=".45"/>'
+         f'<ellipse cx="900" cy="230" rx="320" ry="110" fill="#0E4C6E" opacity=".35"/></g>',
+         f'<g fill="#fff">{stars(rng(12), 320, 0, 0, W, H)}</g>',
+         f'<rect width="{W}" height="{H}" fill="url(#sunG)"/>',
+         f'<g transform="translate({cx} {cy})">{ring_svg}</g>']
+    # name
+    cap = 58
     sw = n(HUD.stroke_width(cap))
     st = f'fill="none" stroke-width="{sw}" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square"'
     first, last = NAME.split()[0], " ".join(NAME.split()[1:])
-    d = HUD.path(first, 66, 186, cap, 6) + HUD.path(last, 66, 266, cap, 6)
+    d = HUD.path(first, 66, 194, cap, 6) + HUD.path(last, 66, 266, cap, 6)
     b.append(f'<path d="{d}" {st} stroke="{CYAN}" opacity=".55" filter="url(#glow6)"/>')
     b.append(f'<path d="{d}" {st} stroke="#000" opacity=".5" transform="translate(3 4)"/>')
     b.append(f'<path d="{d}" {st} stroke="url(#nameH)"/>')
-    extra.append(f'<linearGradient id="nameH" gradientUnits="userSpaceOnUse" x1="0" y1="120" x2="0" y2="270">'
+    extra.append(f'<linearGradient id="nameH" gradientUnits="userSpaceOnUse" x1="0" y1="130" x2="0" y2="270">'
                  f'<stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#D8F6FF"/><stop offset="1" stop-color="{CYAN}"/></linearGradient>'
                  f'<linearGradient id="glint" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
                  f'<stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
                  f'<mask id="nameMask" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}"><path d="{d}" {st} stroke="#fff"/></mask>')
     b.append('<g mask="url(#nameMask)"><g><animateTransform attributeName="transform" type="translate" '
              'values="-200 0;800 0;800 0" keyTimes="0;.35;1" dur="7s" repeatCount="indefinite"/>'
-             '<rect x="0" y="110" width="90" height="170" fill="url(#glint)" transform="skewX(-22)"/></g></g>')
-    b.append(f'<path d="M66,292 H560" stroke="{CYAN}" stroke-opacity=".35"/>'
-             + "".join(f'<rect x="{66 + i * 9}" y="289" width="6" height="6" fill="{CYAN}" opacity="{.9 if i < 8 else .25}"/>' for i in range(12)))
-    b.append(text(HEROS_B, SUBTITLE, 66, 322, 12, fill="#DCEAF4", track=3))
-    b.append(ammo(66, 362, "COFFEE", "32", "1;.25;1", 16) + ammo(250, 362, "CODE", "99+", "1;.9;1", 5)
-             + ammo(434, 362, "CURIOSITY", "MAX", "1;1;1", 4))
-    # HUD overlay
-    b.append(f'<rect width="{W}" height="{H}" fill="url(#scan)"/><rect width="{W}" height="{H}" fill="url(#vig)"/>')
-    b.append(bracket(22, 22, 1, 1) + bracket(W - 22, 22, -1, 1) + bracket(22, H - 22, 1, -1) + bracket(W - 22, H - 22, -1, -1))
-    b.append(shield_bar(52, 54, extra))
-    b.append(text(HEROS_B, "33.92° S   18.42° E", W - 52, 50, 8.5, fill=CYAN, track=2.4, anchor="end"))
-    b.append(text(HEROS, "CAPE TOWN  ·  ZA", W - 52, 66, 7, fill=CYAN, track=2.4, anchor="end", extra='opacity=".6"'))
-    b.append(motion_tracker(1180, 322))
-    b.append(text(HEROS_B, "CURRENT OBJECTIVE", 1100, 360, 8.5, fill=GOLD, track=3, anchor="end"))
-    b.append(text(HEROS, OBJECTIVE.upper(), 1100, 378, 8.5, fill="#E3ECF4", track=2, anchor="end"))
-    write("halo", "banner.svg", document(W, H, "".join(b), title=f"{NAME.title()}: {SUBTITLE}",
-                                         defs=SPACE_DEFS + scene_defs() + "".join(extra), css=css, radius=18))
+             '<rect x="0" y="120" width="90" height="160" fill="url(#glint)" transform="skewX(-22)"/></g></g>')
+    b.append(f'<path d="M66,284 H520" stroke="{CYAN}" stroke-opacity=".35"/>'
+             + "".join(f'<rect x="{66 + i * 9}" y="281" width="6" height="6" fill="{CYAN}" opacity="{.9 if i < 8 else .25}"/>' for i in range(12)))
+    b.append(text(HEROS_B, SUBTITLE, 66, 310, 12, fill="#DCEAF4", track=3))
+    b.append(f'<rect width="{W}" height="{H}" fill="url(#vig)" opacity=".7"/>')
+    write("halo", "banner.svg", document(W, H, "".join(b), title=f"{NAME.title()}: {SUBTITLE}. A Halo ring seen from space.",
+                                         defs=SPACE_DEFS + "".join(extra), css=HALO_CSS, radius=18))
 
 
 # --------------------------------------------------------------------------
@@ -461,30 +532,83 @@ def loadout():
                                          defs=defs, css=css, radius=14))
 
 
+def ring_from_surface(cx, horizon, rx, ry, seed, diameter=10000.0, band=318.0):
+    """The ring seen from its own inner surface, drawn flat.
+
+    Standing on the band, the ring climbs out of the horizon ahead and behind and
+    arches overhead, where its far side is a full diameter away. A point on the ring
+    that appears at elevation e is diameter x sin(e) away, so the band's apparent
+    width there is 2 x atan(half band / distance): wide near the horizon and about
+    1.8 degrees at the zenith. The arch is laid out like a wide-angle panorama
+    (elevation becomes the angle round the arch; rx and ry each span 90 degrees),
+    and that width is applied across it.
+    """
+    sx, sy = rx / 90, ry / 90
+    outer, inner, centre = [], [], []
+    for i in range(1, 180):
+        e = math.radians(i)                         # 1 to 179 degrees round the arch
+        dist = diameter * math.sin(e)
+        hw = math.degrees(math.atan(band / 2 / dist))
+        c, sn = math.cos(e), math.sin(e)
+        outer.append((cx + sx * (90 + hw) * c, horizon - sy * (90 + hw) * sn))
+        inner.append((cx + sx * (90 - hw) * c, horizon - sy * (90 - hw) * sn))
+        (ox, oy), (ix, iy) = outer[-1], inner[-1]
+        centre.append(((ox + ix) / 2, (oy + iy) / 2, math.hypot(ox - ix, oy - iy), math.atan2(oy - iy, ox - ix)))
+    band_pts = pts(outer + inner[::-1])
+    r = rng(seed)
+    blot = []
+    palette = [("#2F6A47", .9), ("#4E8A55", .8), ("#1D4A72", .9), ("#E9F5FB", .75), ("#8FB4A0", .6)]
+    for _ in range(320):
+        x, y, w, ang = centre[r.randrange(len(centre))]
+        if y > horizon - 4:
+            continue
+        col, op = palette[r.randrange(len(palette))]
+        blot.append(f'<ellipse cx="{n(x + r.uniform(-.25, .25) * w * .4)}" cy="{n(y + r.uniform(-.25, .25) * w * .4)}" '
+                    f'rx="{n(w * r.uniform(.12, .3))}" ry="{n(w * r.uniform(.3, .9))}" fill="{col}" opacity="{op}" '
+                    f'transform="rotate({n(math.degrees(ang))} {n(x)} {n(y)})"/>')
+    return (f'<clipPath id="band"><polygon points="{band_pts}"/></clipPath>'
+            f'<polygon points="{band_pts}" fill="url(#land)"/>'
+            f'<g clip-path="url(#band)">{"".join(blot)}'
+            f'<g class="glide"><rect x="-200" y="0" width="160" height="{horizon}" fill="url(#sheen)"/></g></g>'
+            f'<polyline points="{pts(outer)}" fill="none" stroke="#CFE6F2" stroke-opacity=".85" stroke-width="1.2"/>'
+            f'<polyline points="{pts(inner)}" fill="none" stroke="#7E98AC" stroke-opacity=".9" stroke-width="1"/>')
+
+
 def footer():
-    # The ring-world landscape from the first (mixed) design, seen through the visor HUD
+    # Standing on the ring: the world curves up from both horizons and arches overhead
     W, H = 1280, 240
-    css = SCENE_CSS + fall_css(H) + HALO_CSS
-    defs = scene_defs() + SPACE_DEFS + """<radialGradient id="fs" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#01040A" stop-opacity=".75"/><stop offset="1" stop-color="#01040A" stop-opacity="0"/></radialGradient>"""
-    b = [f'<rect width="{W}" height="{H}" fill="url(#sky)"/>', f'<g fill="#fff">{stars(rng(8), 140, 0, 0, W, 170)}</g>',
-         ring(640, 520, 900, 420, 6, W, H, .8),
-         aurora(rng(9), "aurG", 120, [(20, .006, .4), (9, .02, 1.3)], 90, "aurA", opacity=.55),
+    hz = 200
+    css = SCENE_CSS + HALO_CSS + "@keyframes glide{from{transform:translateX(0)}to{transform:translateX(1700px)}} .glide{animation:glide 9s linear infinite}"
+    defs = scene_defs() + SPACE_DEFS + f"""
+<linearGradient id="rsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030816"/><stop offset=".45" stop-color="#0B1E3A"/>
+  <stop offset=".8" stop-color="#21486B"/><stop offset="1" stop-color="#4A7393"/></linearGradient>
+<linearGradient id="land" x1="0" y1="0" x2="0" y2="{hz}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9CC7DA"/><stop offset="1" stop-color="#3D7491"/></linearGradient>
+<linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A7393" stop-opacity="0"/><stop offset="1" stop-color="#4A7393" stop-opacity=".95"/></linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="gg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#C9B8F0"/><stop offset=".6" stop-color="#6E5BA8"/><stop offset="1" stop-color="#241A44"/></radialGradient>
+<radialGradient id="fs" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#030816" stop-opacity=".7"/><stop offset="1" stop-color="#030816" stop-opacity="0"/></radialGradient>"""
+    b = [f'<rect width="{W}" height="{H}" fill="url(#rsky)"/>',
+         f'<g fill="#fff">{stars(rng(8), 120, 0, 0, W, 120)}</g>',
+         # a gas giant hanging beyond the ring
+         f'<circle cx="985" cy="150" r="52" fill="url(#gg)" opacity=".8"/>'
+         f'<path d="M935,140 Q985,129 1035,140 M937,160 Q985,151 1033,164" stroke="#E7DDFF" stroke-opacity=".18" stroke-width="5" fill="none"/>',
+         ring_from_surface(640, hz, 600, 172, 21),
+         f'<rect x="0" y="{hz - 95}" width="{W}" height="95" fill="url(#haze)"/>',
          mountains(rng(41), W, H,
-                   far_ctrl=[(-20, 170), (180, 140), (400, 168), (640, 150), (880, 172), (1100, 138), (1300, 160)],
-                   mid_ctrl=[(-20, 190), (160, 160), (360, 196), (560, 178), (760, 200), (980, 168), (1300, 190)],
-                   near_ctrl=[(-20, 222), (300, 212), (640, 226), (980, 210), (1300, 222)],
-                   snow_far=158, snow_mid=180),
-         snowfall(51, W, H, 50, .6, 1.8, 14, .8),
-         f'<ellipse cx="640" cy="92" rx="400" ry="66" fill="url(#fs)"/>',
-         f'<g class="flick">{hud_text("END OF TRANSMISSION", 640, 80, 18, color=CYAN, track=4, anchor="middle")}</g>',
-         f'<path d="M470,96 H590 M690,96 H810" stroke="{CYAN}" stroke-opacity=".45"/>{diamond(640, 96, 3, CYAN)}',
-         text(HEROS_B, "SPARTAN V-01  ·  SIGNING OFF", 640, 118, 10, fill="#9FD8F2", track=4, anchor="middle"),
-         text(HEROS_B, "INSTALLATION  ·  SURFACE", 48, H - 40, 8, fill=CYAN, track=2.6, extra='opacity=".85"'),
-         f'<circle cx="{W - 52}" cy="{H - 44}" r="3.5" fill="#3DDC97" class="pulse"/>',
-         text(HEROS_B, "CHANNEL CLOSED", W - 62, H - 40, 8, fill=CYAN, track=2.6, anchor="end", extra='opacity=".85"'),
+                   far_ctrl=[(-20, 196), (200, 182), (420, 194), (640, 186), (860, 196), (1080, 180), (1300, 192)],
+                   mid_ctrl=[(-20, 212), (180, 196), (380, 214), (600, 204), (800, 216), (1000, 198), (1300, 210)],
+                   near_ctrl=[(-20, 230), (320, 224), (640, 232), (960, 222), (1300, 230)],
+                   snow_far=190, snow_mid=206),
+         f'<ellipse cx="640" cy="100" rx="330" ry="58" fill="url(#fs)"/>',
+         f'<g class="flick">{hud_text("END OF TRANSMISSION", 640, 92, 18, color=CYAN, track=4, anchor="middle")}</g>',
+         f'<path d="M470,108 H590 M690,108 H810" stroke="{CYAN}" stroke-opacity=".45"/>{diamond(640, 108, 3, CYAN)}',
+         text(HEROS_B, "SPARTAN V-01  ·  SIGNING OFF", 640, 130, 10, fill="#9FD8F2", track=4, anchor="middle"),
+         text(HEROS_B, "INSTALLATION  ·  SURFACE", 48, 46, 8, fill=CYAN, track=2.6, extra='opacity=".9"'),
+         f'<circle cx="{W - 52}" cy="42" r="3.5" fill="#3DDC97" class="pulse"/>',
+         text(HEROS_B, "CHANNEL CLOSED", W - 62, 46, 8, fill=CYAN, track=2.6, anchor="end", extra='opacity=".9"'),
          f'<rect width="{W}" height="{H}" fill="url(#scan)"/>',
          bracket(22, 22, 1, 1) + bracket(W - 22, 22, -1, 1) + bracket(22, H - 22, 1, -1) + bracket(W - 22, H - 22, -1, -1)]
-    write("halo", "footer.svg", document(W, H, "".join(b), title="End of transmission. Spartan V-01 signing off, over a ring-world landscape.",
+    write("halo", "footer.svg", document(W, H, "".join(b), title="End of transmission. Spartan V-01 signing off. Standing on a Halo ring's inner surface, the massive structure arches overhead into the sky, spanning roughly 10,000 km in diameter with a band about 318 km wide.",
                                          defs=defs, css=css, radius=18))
 
 
